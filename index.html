@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yangju Weather</title>
+<link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: 'Pretendard', sans-serif;
+}
+
+body {
+  height: 100vh;
+  background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #fff;
+}
+
+.card {
+  width: 360px;
+  padding: 40px;
+  border-radius: 24px;
+  backdrop-filter: blur(20px);
+  background: rgba(255,255,255,0.08);
+  box-shadow: 0 25px 50px rgba(0,0,0,0.4);
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.card::before {
+  content: "";
+  position: absolute;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.15), transparent 60%);
+  top: -50%;
+  left: -50%;
+}
+
+.location {
+  font-size: 18px;
+  opacity: 0.8;
+  margin-bottom: 10px;
+}
+
+.time {
+  font-size: 14px;
+  opacity: 0.6;
+  margin-bottom: 25px;
+}
+
+.temp {
+  font-size: 60px;
+  font-weight: 700;
+  margin: 10px 0;
+}
+
+.weather-icon {
+  font-size: 70px;
+  margin-bottom: 10px;
+}
+
+.detail {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 30px;
+  font-size: 14px;
+}
+
+.detail div {
+  text-align: center;
+}
+
+.loading {
+  margin-top: 20px;
+  font-size: 14px;
+  opacity: 0.7;
+}
+
+.refresh {
+  margin-top: 25px;
+  padding: 10px 18px;
+  border-radius: 30px;
+  border: none;
+  cursor: pointer;
+  background: linear-gradient(135deg, #00c6ff, #0072ff);
+  color: #fff;
+  font-weight: 600;
+  transition: 0.3s;
+}
+
+.refresh:hover {
+  transform: scale(1.05);
+}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+  <div class="location">경기도 양주시</div>
+  <div class="time" id="updateTime">--</div>
+  <div class="weather-icon" id="icon">☁️</div>
+  <div class="temp" id="temp">--°C</div>
+
+  <div class="detail">
+    <div>
+      <div>습도</div>
+      <div id="humidity">--%</div>
+    </div>
+    <div>
+      <div>풍속</div>
+      <div id="wind">-- m/s</div>
+    </div>
+  </div>
+
+  <div class="loading" id="loading">날씨 정보를 불러오는 중...</div>
+  <button class="refresh" onclick="fetchWeather()">새로고침</button>
+</div>
+
+<script>
+const SERVICE_KEY = "93069a5d64913a8b7bf02d10c41d5f5e4bde42d5f4580b12096a6143e8c8ef1c";
+const NX = 61;
+const NY = 133;
+
+function getBaseTime() {
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - 40);
+
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const date = String(now.getDate()).padStart(2, "0");
+  const hours = String(now.getHours()).padStart(2, "0");
+
+  return {
+    base_date: `${year}${month}${date}`,
+    base_time: `${hours}00`
+  };
+}
+
+function getWeatherIcon(pty, sky) {
+  if (pty === "1") return "🌧";
+  if (pty === "2") return "🌨";
+  if (pty === "3") return "❄️";
+  if (pty === "4") return "🌦";
+  if (sky === "1") return "☀️";
+  if (sky === "3") return "⛅";
+  if (sky === "4") return "☁️";
+  return "🌥";
+}
+
+async function fetchWeather() {
+  document.getElementById("loading").innerText = "날씨 정보를 불러오는 중...";
+  
+  const { base_date, base_time } = getBaseTime();
+
+  const url = `https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst?serviceKey=${SERVICE_KEY}&pageNo=1&numOfRows=100&dataType=JSON&base_date=${base_date}&base_time=${base_time}&nx=${NX}&ny=${NY}`;
+
+  try {
+    const response = await fetch(url);
+    const data = await response.json();
+
+    const items = data.response.body.items.item;
+
+    let temp, humidity, wind, pty = "0", sky = "1";
+
+    items.forEach(item => {
+      if (item.category === "T1H") temp = item.obsrValue;
+      if (item.category === "REH") humidity = item.obsrValue;
+      if (item.category === "WSD") wind = item.obsrValue;
+      if (item.category === "PTY") pty = item.obsrValue;
+    });
+
+    document.getElementById("temp").innerText = `${temp}°C`;
+    document.getElementById("humidity").innerText = `${humidity}%`;
+    document.getElementById("wind").innerText = `${wind} m/s`;
+    document.getElementById("icon").innerText = getWeatherIcon(pty, sky);
+    document.getElementById("updateTime").innerText = `${base_date} ${base_time} 기준`;
+
+    document.getElementById("loading").innerText = "업데이트 완료";
+  } catch (error) {
+    document.getElementById("loading").innerText = "날씨 정보를 불러오지 못했습니다.";
+    console.error(error);
+  }
+}
+
+fetchWeather();
+setInterval(fetchWeather, 600000); // 10분마다 자동 갱신
+</script>
+
+</body>
+</html>
